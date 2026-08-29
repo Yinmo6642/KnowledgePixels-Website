@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="creative-medium" content="interactive-prototype" />
+  <title>知识像素 · 叶祈祤的个人知识库</title>
+  <meta name="description" content="知识像素 — 叶祈祤的个人知识库，持续沉淀，慢慢分享。" />
+  <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
+  <script src="https://sf3-scmcdn-cn.feishucdn.com/obj/feishu-static/miaoda/coding-unpkg-sdk/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://sf3-scmcdn-cn.feishucdn.com/obj/feishu-static/miaoda/coding-unpkg-sdk/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://sf3-scmcdn-cn.feishucdn.com/obj/feishu-static/miaoda/coding-unpkg-sdk/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 背景玻璃气泡层 -->
+  <div class="bg-bubbles">
+    <div class="bubble sphere bubble-1"></div>
+    <div class="bubble sphere bubble-2"></div>
+    <div class="bubble sphere bubble-3"></div>
+    <div class="bubble sphere bubble-4"></div>
+    <div class="bubble sphere bubble-5"></div>
+    <div class="bubble ring bubble-6"></div>
+    <div class="bubble ring bubble-7"></div>
+    <div class="bubble ring bubble-8"></div>
+  </div>
+
+  <!-- 细颗粒噪点层，增加质感 -->
+  <div class="grain"></div>
+
+  <div id="root"></div>
+
+  <script type="text/babel" data-inlined-from="components.jsx">
+/* ============================================
+   可复用组件库
+   ============================================ */
+
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ---------- 图标 ---------- */
+const Icon = ({ name, size = 20, strokeWidth = 1.5 }) => {
+  const paths = {
+    arrowRight: <path d="M5 12h14M13 5l7 7-7 7" />,
+    check: <path d="M20 6L9 17l-5-5" />,
+    menu: (
+      <>
+        <line x1="4" y1="7" x2="20" y2="7" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <line x1="4" y1="17" x2="20" y2="17" />
+      </>
+    ),
+    close: (
+      <>
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </>
+    ),
+    sparkles: (
+      <>
+        <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />
+      </>
+    ),
+    bolt: <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />,
+    shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+    layers: (
+      <>
+        <polygon points="12 2 2 7 12 12 22 7 12 2" />
+        <polyline points="2 17 12 22 22 17" />
+        <polyline points="2 12 12 17 22 12" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="10" />
+        <line x1="2" y1="12" x2="22" y2="12" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </>
+    ),
+    heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />,
+    arrowDown: <path d="M12 5v14M5 12l7 7 7-7" />,
+    play: <polygon points="5 3 19 12 5 21 5 3" />,
+    mail: (
+      <>
+        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+        <polyline points="22,6 12,13 2,6" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  );
+};
+
+/* ---------- 导航栏 ---------- */
+const Nav = () => {
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 30);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const navLinks = [
+    { href: '#philosophy', label: '理念' },
+    { href: '#topics', label: '方向' },
+    { href: '#writing', label: '写作' },
+    { href: '#subscribe', label: '订阅' },
+  ];
+
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <nav className={`nav ${scrolled ? 'scrolled' : ''}`}>
+      <div className="nav-inner">
+        <a href="#top" className="nav-logo" onClick={closeMenu}>
+          <span className="nav-logo-dot"></span>
+          知识像素
+        </a>
+        <ul className="nav-links">
+          {navLinks.map((link) => (
+            <li key={link.href}>
+              <a href={link.href}>{link.label}</a>
+            </li>
+          ))}
+          <li>
+            <a href="#subscribe" className="nav-cta">
+              关注公众号
+            </a>
+          </li>
+        </ul>
+        <button
+          className="nav-menu-btn"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="菜单"
+          aria-expanded={menuOpen}
+        >
+          <Icon name={menuOpen ? 'close' : 'menu'} size={20} />
+        </button>
+      </div>
+
+      {/* 移动端菜单 */}
+      {menuOpen && (
+        <div className="nav-mobile-panel">
+          <div className="glass-card" style={{ padding: '12px' }}>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              {navLinks.map((link) => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    onClick={closeMenu}
+                    style={{
+                      display: 'block',
+                      padding: '12px 16px',
+                      color: 'var(--text-secondary)',
+                      textDecoration: 'none',
+                      borderRadius: '12px',
+                      fontSize: '15px',
+                      fontWeight: 500,
+                    }}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <a
+                  href="#subscribe"
+                  onClick={closeMenu}
+                  style={{
+                    display: 'block',
+                    padding: '12px 16px',
+                    color: '#fff',
+                    background: 'var(--text-primary)',
+                    borderRadius: '12px',
+                    fontSize: '15px',
+                    fontWeight: 500,
+                    textAlign: 'center',
+                    textDecoration: 'none',
+                    marginTop: '4px',
+                  }}
+                >
+                  关注公众号
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
+    </nav>
+  );
+};
+
+/* ---------- 玻璃卡片 ---------- */
+const GlassCard = ({ children, className = '', style = {} }) => (
+  <div className={`glass-card ${className}`} style={style}>
+    {children}
+  </div>
+);
+
+/* ---------- 按钮 ---------- */
+const Button = ({ variant = 'primary', children, href, onClick, className = '' }) => {
+  const baseClass = `btn btn-${variant} ${className}`;
+  if (href) {
+    return (
+      <a href={href} className={baseClass} onClick={onClick}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button className={baseClass} onClick={onClick}>
+      {children}
+    </button>
+  );
+};
+
+/* ---------- 滚动揭示 Hook ---------- */
+const useReveal = (delay = 0) => {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    // 如果用户偏好减少动画，直接显示
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mql.matches) {
+      el.classList.add('visible');
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            if (delay) {
+              entry.target.style.transitionDelay = `${delay}ms`;
+            }
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [delay]);
+
+  return ref;
+};
+
+/* ---------- 特性卡片 ---------- */
+const FeatureCard = ({ icon, title, desc, delay = 0 }) => {
+  const ref = useReveal(delay);
+  return (
+    <div ref={ref} className="reveal glass-card feature-card">
+      <div className="feature-icon">
+        <Icon name={icon} size={22} strokeWidth={1.8} />
+      </div>
+      <h3>{title}</h3>
+      <p>{desc}</p>
+    </div>
+  );
+};
+
+/* ---------- 章节标题 ---------- */
+const SectionHeader = ({ eyebrow, title, desc }) => {
+  const ref = useReveal();
+  return (
+    <div ref={ref} className="reveal section-header">
+      {eyebrow && <div className="section-eyebrow">{eyebrow}</div>}
+      <h2 className="section-title">{title}</h2>
+      {desc && <p className="section-desc">{desc}</p>}
+    </div>
+  );
+};
+
+/* ---------- 模态弹窗 ---------- */
+const Modal = ({ open, onClose, title, subtitle, children }) => {
+  const overlayRef = useRef(null);
+
+  // Esc 关闭
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    // 禁止背景滚动
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = '';
+    };
+  }, [open, onClose]);
+
+  const handleOverlayClick = useCallback((e) => {
+    if (e.target === overlayRef.current) onClose();
+  }, [onClose]);
+
+  return (
+    <div
+      ref={overlayRef}
+      className={`modal-overlay ${open ? 'active' : ''}`}
+      onClick={handleOverlayClick}
+      role="dialog"
+      aria-modal="true"
+      aria-hidden={!open}
+    >
+      <div className="modal">
+        <div className="modal-header">
+          <div>
+            <div className="modal-title">{title}</div>
+            {subtitle && <div className="modal-subtitle">{subtitle}</div>}
+          </div>
+          <button className="modal-close" onClick={onClose} aria-label="关闭">
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+/* ---------- 支持者头像 ---------- */
+const SupporterAvatar = ({ name, avatarUrl }) => {
+  if (avatarUrl) {
+    return (
+      <div className="supporter-avatar">
+        <img src={avatarUrl} alt={name} />
+      </div>
+    );
+  }
+  // 文字占位头像
+  return (
+    <div className="supporter-avatar">
+      {name.charAt(0)}
+    </div>
+  );
+};
+
+/* ---------- 页脚 ---------- */
+const Footer = ({ onAboutClick }) => {
+  return (
+    <footer className="footer footer-simple">
+      <div className="container">
+        <div className="footer-simple-inner">
+          <a href="#top" className="nav-logo">
+            <span className="nav-logo-dot"></span>
+            知识像素
+          </a>
+          <p className="footer-simple-desc">
+            叶祈祤的个人知识库 · 持续沉淀，慢慢分享
+          </p>
+          <div className="footer-bottom footer-bottom-center">
+            <span>&copy; 2026 知识像素 · 叶祈祤. 保留所有权利。</span>
+            <button className="footer-link-btn" onClick={onAboutClick}>
+              关于我们
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
+/* 暴露到全局 */
+Object.assign(window, {
+  Nav,
+  Footer,
+  GlassCard,
+  Button,
+  FeatureCard,
+  SectionHeader,
+  Icon,
+  useReveal,
+  Modal,
+  SupporterAvatar,
+});
+
+</script>
+  <script type="text/babel" data-inlined-from="app.jsx">
+/* ============================================
+   知识像素 Knowledge in Pixels — 主应用
+   ============================================ */
+
+const { useState, useEffect, useRef } = React;
+
+const QR_CODE_URL = 'https://aka.doubaocdn.com/s/0ctuCfjlh3';
+
+// 8 位支持者 — 头像与名字严格一一对应
+const SUPPORTERS = [
+  { name: '雨霖林',   avatar: 'https://aka.doubaocdn.com/s/gCa5bvFTv2' },
+  { name: '沐洛兮',   avatar: 'https://aka.doubaocdn.com/s/wOC9FULxBL' },
+  { name: '长烟一空', avatar: 'https://aka.doubaocdn.com/s/bfzc6xE3qW' },
+  { name: '桜缘',     avatar: 'https://aka.doubaocdn.com/s/5yNdreyjo8' },
+  { name: '粥',       avatar: 'https://aka.doubaocdn.com/s/yDa6IbC5Y8' },
+  { name: '点头说yes', avatar: 'https://aka.doubaocdn.com/s/oXRGQt96Rr' },
+  { name: 'c',        avatar: 'https://aka.doubaocdn.com/s/JVUUqaHrj3' },
+  { name: '叶祈祤',   avatar: null }, // 首字占位头像
+];
+
+/* ---------- Hero 彩色流线 SVG ---------- */
+const HeroWaves = () => {
+  return (
+    <svg
+      className="hero-waves"
+      viewBox="0 0 900 200"
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+    >
+      <path
+        className="hero-wave wave-pink"
+        d="M 0 100 Q 150 40 300 90 T 600 110 T 900 80"
+      />
+      <path
+        className="hero-wave wave-purple"
+        d="M 0 120 Q 180 70 360 110 T 720 130 T 900 100"
+      />
+      <path
+        className="hero-wave wave-blue"
+        d="M 0 80 Q 200 30 400 70 T 800 90 T 900 60"
+      />
+      <path
+        className="hero-wave wave-cyan"
+        d="M 0 140 Q 220 100 440 130 T 880 150 T 900 120"
+      />
+    </svg>
+  );
+};
+
+/* ---------- Hero ---------- */
+const Hero = () => {
+  const titleRef = useReveal();
+  const subRef = useReveal(100);
+  const actionsRef = useReveal(200);
+
+  return (
+    <section id="top" className="hero">
+      <div className="hero-inner">
+        <div ref={titleRef} className="reveal">
+          <div className="hero-eyebrow">
+            <span className="hero-eyebrow-dot"></span>
+            叶祈祤的个人知识库
+          </div>
+
+          <HeroWaves />
+
+          <h1 className="hero-display">
+            <div className="hero-display-line">
+              <span className="hero-display-word word-rainbow">KNOWLEDGE</span>
+            </div>
+            <div className="hero-display-line">
+              <span className="hero-display-word word-outline">IN</span>
+              <span className="hero-display-word word-solid">PIXELS</span>
+            </div>
+          </h1>
+
+          <div className="hero-zh">
+            <div className="hero-zh-title">知识像素</div>
+          </div>
+        </div>
+
+        <p ref={subRef} className="hero-subtitle reveal">
+          一个正在生长的个人知识库。把零散的思考沉淀下来，把值得被认真对待的内容，一篇一篇写出来。
+        </p>
+
+        <div ref={actionsRef} className="hero-actions reveal">
+          <a href="#subscribe" className="btn btn-primary">
+            关注公众号
+            <Icon name="arrowRight" size={16} />
+          </a>
+          <a href="#philosophy" className="btn btn-glass">
+            了解更多
+          </a>
+        </div>
+      </div>
+
+      <div className="hero-scroll-hint">
+        <span>向下滚动</span>
+        <div className="hero-scroll-hint-line"></div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- 理念区 ---------- */
+const Philosophy = () => {
+  const items = [
+    {
+      label: '沉淀',
+      desc: '把零散的思考收拢成型，让读过的书、做过的事、踩过的坑都留下清晰的痕迹。',
+    },
+    {
+      label: '整理',
+      desc: '信息只有被结构化才有价值。分类、串联、去重，让知识之间彼此照亮。',
+    },
+    {
+      label: '分享',
+      desc: '写出来是最好的理解方式。如果恰好对你也有用，那是额外的惊喜。',
+    },
+  ];
+
+  return (
+    <section id="philosophy" className="section">
+      <div className="container">
+        <SectionHeader
+          eyebrow="关于这里"
+          title="三个关键词"
+          desc="这是我对这个知识库的自我要求，也是它会慢慢长成的样子。"
+        />
+        <div className="philosophy-grid">
+          {items.map((item, i) => (
+            <PhilosophyCard key={i} item={item} delay={i * 100} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const PhilosophyCard = ({ item, delay = 0 }) => {
+  const ref = useReveal(delay);
+  return (
+    <div ref={ref} className="reveal glass-card philosophy-card">
+      <div className="philosophy-label">{item.label}</div>
+      <p className="philosophy-desc">{item.desc}</p>
+    </div>
+  );
+};
+
+/* ---------- 分享方向 ---------- */
+const Topics = () => {
+  const topics = [
+    { icon: 'layers', title: '产品与设计', desc: '关于产品思维、交互设计、用户体验的观察与实践笔记。' },
+    { icon: 'sparkles', title: '学习方法', desc: '如何高效掌握新东西，以及那些让学习更愉快的小技巧。' },
+    { icon: 'bolt', title: '效率与工具', desc: '好用的工具、顺手的流程，以及工具背后的做事逻辑。' },
+    { icon: 'globe', title: '阅读与思考', desc: '读书笔记、文章摘录，以及那些在脑子里绕了很久的想法。' },
+    { icon: 'heart', title: '生活方式', desc: '关于节奏、专注、身心健康，以及如何认真地过日子。' },
+    { icon: 'shield', title: '方法论', desc: '从具体事情里抽出来的通用原则，有时好用，有时也需要被推翻。' },
+  ];
+
+  return (
+    <section id="topics" className="section">
+      <div className="container">
+        <SectionHeader
+          eyebrow="未来会写什么"
+          title="几个持续关注的方向"
+          desc="目前还在整理阶段，先把感兴趣的方向列在这里。内容会一篇一篇地补上。"
+        />
+        <div className="features-grid">
+          {topics.map((t, i) => (
+            <FeatureCard key={i} icon={t.icon} title={t.title} desc={t.desc} delay={(i % 3) * 80} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- 写作空状态 ---------- */
+const WritingEmpty = () => {
+  const ref = useReveal();
+  return (
+    <section id="writing" className="section">
+      <div className="container">
+        <SectionHeader
+          eyebrow="文章与笔记"
+          title="正在认真筹备中"
+          desc="我希望第一篇发出来的内容，是值得你花时间读的。所以还需要一点时间。"
+        />
+        <div ref={ref} className="reveal glass-card empty-state-card">
+          <div className="empty-state-glow"></div>
+          <div className="empty-state-icon">
+            <Icon name="sparkles" size={28} strokeWidth={1.5} />
+          </div>
+          <h3 className="empty-state-title">第一片叶子，正在生长</h3>
+          <p className="empty-state-desc">
+            知识库目前还处于搭建和整理阶段，文章会陆续发布。
+            <br />
+            如果你愿意等一等，可以关注公众号，第一时间收到更新提醒。
+          </p>
+          <a href="#subscribe" className="btn btn-glass">
+            关注公众号，获取更新
+            <Icon name="arrowRight" size={16} />
+          </a>
+
+          <div className="empty-skeleton">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="empty-skeleton-row">
+                <div className="empty-skeleton-dot"></div>
+                <div className="empty-skeleton-line line-long"></div>
+                <div className="empty-skeleton-line line-short"></div>
+              </div>
+            ))}
+            <div className="empty-skeleton-fade"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- 订阅 / 二维码 ---------- */
+const Subscribe = () => {
+  const ref = useReveal();
+  return (
+    <section id="subscribe" className="section subscribe-section">
+      <div className="container">
+        <div ref={ref} className="reveal subscribe-grid">
+          <div className="subscribe-text">
+            <div className="section-eyebrow">关注与订阅</div>
+            <h2 className="subscribe-title">
+              第一时间
+              <br />
+              <span className="gradient-text">收到新内容</span>
+            </h2>
+            <p className="subscribe-desc">
+              公众号是主要的更新通知渠道。每有新的文章发布，都会在那里同步推送。
+              扫码关注，不会错过任何一篇。
+            </p>
+            <ul className="subscribe-perks">
+              <li>
+                <Icon name="check" size={16} strokeWidth={2} />
+                新文章第一时间推送
+              </li>
+              <li>
+                <Icon name="check" size={16} strokeWidth={2} />
+                不定期的随想与摘录
+              </li>
+              <li>
+                <Icon name="check" size={16} strokeWidth={2} />
+                安静更新，不打扰
+              </li>
+            </ul>
+          </div>
+
+          <div className="glass-card qr-card">
+            <div className="qr-glow"></div>
+            <div className="qr-image-wrap">
+              <img src={QR_CODE_URL} alt="微信公众号二维码" />
+            </div>
+            <div className="qr-label">
+              <Icon name="sparkles" size={14} />
+              微信公众号
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ---------- 主 App ---------- */
+const App = () => {
+  const [modalOpen, setModalOpen] = useState(false);
+
+  return (
+    <div>
+      <Nav />
+      <main>
+        <Hero />
+        <Philosophy />
+        <Topics />
+        <WritingEmpty />
+        <Subscribe />
+      </main>
+      <Footer onAboutClick={() => setModalOpen(true)} />
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="支持者 / Supporters"
+        subtitle="感谢每一位陪伴知识库成长的朋友"
+      >
+        <div className="supporters-grid">
+          {SUPPORTERS.map((s, i) => (
+            <div key={i} className="supporter-card">
+              <SupporterAvatar name={s.name} avatarUrl={s.avatar} />
+              <div className="supporter-name">{s.name}</div>
+            </div>
+          ))}
+        </div>
+      </Modal>
+    </div>
+  );
+};
+
+/* 挂载 */
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+
+</script>
+</body>
+</html>
